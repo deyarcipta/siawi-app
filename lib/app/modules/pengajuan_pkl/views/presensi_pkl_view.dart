@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:siawi_app/app/data/api_service.dart';
 import 'package:siawi_app/app/data/pkl_service.dart';
 import 'package:siawi_app/utils/colors.dart';
 
@@ -23,6 +24,7 @@ class _PresensiPklViewState extends State<PresensiPklView> {
   String? idSiswa;
   bool isLoading = true;
   bool isSubmitting = false;
+  String? _periodBlockMessage;
 
   Map<String, dynamic>? pklTargetData;
   Position? currentPosition;
@@ -66,10 +68,30 @@ class _PresensiPklViewState extends State<PresensiPklView> {
     try {
       // 1. Ambil target geofencing dari server secara silent
       final data = await PklService.getStatusPresensi(idSiswa!);
-      pklTargetData = data;
+      Map<String, dynamic>? mergedData =
+          data != null ? Map<String, dynamic>.from(data) : null;
 
-      // 2. Ambil lokasi GPS HP saat ini HANYA jika siswa sudah ditempatkan PKL
-      if (pklTargetData != null) {
+      // Pastikan tanggal_mulai & tanggal_selesai tersedia (ambil dari /home jika belum ada di /presensi-pkl/target)
+      if (mergedData != null &&
+          (mergedData['tanggal_mulai'] == null ||
+              mergedData['tanggal_selesai'] == null)) {
+        try {
+          final homeRes =
+              await ApiService.get('/home/$idSiswa', silent: true);
+          final siswaPkl = homeRes?['siswaPkl'];
+          if (siswaPkl is Map) {
+            mergedData['tanggal_mulai'] ??= siswaPkl['tanggal_mulai'];
+            mergedData['tanggal_selesai'] ??= siswaPkl['tanggal_selesai'];
+            mergedData['status'] ??= siswaPkl['status'];
+          }
+        } catch (_) {}
+      }
+
+      pklTargetData = mergedData;
+      _periodBlockMessage = PklService.getPeriodBlockMessage(pklTargetData);
+
+      // 2. Ambil lokasi GPS HP saat ini HANYA jika siswa sudah ditempatkan PKL & sedang dalam rentang tanggal PKL
+      if (pklTargetData != null && _periodBlockMessage == null) {
         try {
           final pos = await PklService.getCurrentPosition();
           currentPosition = pos;
@@ -146,7 +168,16 @@ class _PresensiPklViewState extends State<PresensiPklView> {
       }
     }
 
-    // Cek radius
+    // Cek masa PKL & radius
+    if (_periodBlockMessage != null) {
+      Fluttertoast.showToast(
+        msg: _periodBlockMessage!.replaceAll('\n', ' '),
+        backgroundColor: Colors.orange,
+        toastLength: Toast.LENGTH_LONG,
+      );
+      return;
+    }
+
     final per = pklTargetData?['perusahaan'];
     int radiusMax = int.tryParse(per?['radius_meter']?.toString() ?? '50') ?? 50;
     if (currentDistance != null && currentDistance! > radiusMax) {
@@ -580,6 +611,80 @@ class _PresensiPklViewState extends State<PresensiPklView> {
                 ),
               ],
             ],
+          ),
+        ),
+      );
+    }
+
+    if (_periodBlockMessage != null) {
+      final per = pklTargetData?['perusahaan'];
+      final namaPerusahaan =
+          (per?['nama_perusahaan'] ?? 'Lokasi Penempatan PKL').toString();
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFEDD5),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.event_busy_rounded,
+                    size: 34,
+                    color: Color(0xFFEA580C),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Presensi PKL Belum Aktif',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  namaPerusahaan,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4C3EC7),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _periodBlockMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF475569),
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );

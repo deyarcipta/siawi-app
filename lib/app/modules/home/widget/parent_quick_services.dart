@@ -117,13 +117,15 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
   }
 
   Future<void> _fetchDataForChild(String childId) async {
-    // Cek status PKL aktif ananda secara paralel (tidak memblokir data utama)
-    _fetchPklStatusForChild(childId);
-
     try {
       // 1. Fetch Home API
       final res = await ApiService.get('/home/$childId');
       if (res != null) {
+        final rawSiswaPkl = res['siswaPkl'] is Map
+            ? Map<String, dynamic>.from(res['siswaPkl'])
+            : null;
+        _fetchPklStatusForChild(childId, siswaPkl: rawSiswaPkl);
+
         var sData = res['data'];
         var kData = sData != null ? sData['kelas'] : null;
         var wData = res['waliKelas'] ??
@@ -291,7 +293,10 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
     }
   }
 
-  Future<void> _fetchPklStatusForChild(String childId) async {
+  Future<void> _fetchPklStatusForChild(
+    String childId, {
+    Map<String, dynamic>? siswaPkl,
+  }) async {
     if (mounted) {
       setState(() {
         _hasActivePkl = false;
@@ -299,13 +304,33 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
       });
     }
     try {
+      // Validasi terlebih dahulu rentang tanggal_mulai s/d tanggal_selesai dari data siswaPkl
+      if (siswaPkl == null ||
+          siswaPkl['perusahaan'] == null ||
+          !PklService.isPklWithinPeriod(siswaPkl)) {
+        return;
+      }
+
       final pklData = await PklService.getStatusPresensi(childId);
-      final bool isActive = pklData != null &&
-          (pklData['perusahaan'] != null || pklData['is_pkl_active'] == true);
+      final Map<String, dynamic>? merged = pklData != null
+          ? {
+              ...siswaPkl,
+              ...pklData,
+              'tanggal_mulai':
+                  pklData['tanggal_mulai'] ?? siswaPkl['tanggal_mulai'],
+              'tanggal_selesai':
+                  pklData['tanggal_selesai'] ?? siswaPkl['tanggal_selesai'],
+            }
+          : null;
+
+      final bool isActive = merged != null &&
+          (merged['perusahaan'] != null || merged['is_pkl_active'] == true) &&
+          PklService.isPklWithinPeriod(merged);
+
       if (mounted && activeChildId == childId) {
         setState(() {
           _hasActivePkl = isActive;
-          _pklTargetData = isActive ? pklData : null;
+          _pklTargetData = isActive ? merged : null;
         });
       }
     } catch (_) {}

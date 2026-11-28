@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:siawi_app/app/data/api_service.dart';
+import 'package:siawi_app/app/data/pkl_service.dart';
 import 'package:siawi_app/app/modules/pengajuan_pkl/views/pkl_main_view.dart';
 import 'package:siawi_app/utils/colors.dart';
 
@@ -65,8 +66,9 @@ class _QuickPklAttendanceCardState extends State<QuickPklAttendanceCard> {
 
         if (pData != null && pData['perusahaan'] != null) {
           final per = pData['perusahaan'];
-          String pklStatus = pData['status']?.toString().toLowerCase() ?? '';
-          bool aktif = !['selesai', 'ditolak', 'batal'].contains(pklStatus);
+          bool aktif = PklService.isPklWithinPeriod(
+            Map<String, dynamic>.from(pData),
+          );
 
           setState(() {
             isPklActive = aktif;

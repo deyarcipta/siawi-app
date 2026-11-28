@@ -4,6 +4,7 @@ import 'package:percent_indicator/percent_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:siawi_app/app/data/api_service.dart';
+import 'package:siawi_app/app/data/pkl_service.dart';
 import 'package:siawi_app/app/models/menu_item.dart';
 import 'package:siawi_app/app/models/menu_items.dart';
 import 'package:siawi_app/app/modules/notifikasi/views/notifikasi_view.dart';
@@ -223,7 +224,9 @@ class _StudentDashboardHeaderState extends State<StudentDashboardHeader> {
           var per = pData['perusahaan'];
           pExists = true;
           pRawStatus = pData['status']?.toString().toLowerCase() ?? '';
-          pActive = !['selesai', 'ditolak', 'batal'].contains(pRawStatus);
+          pActive = PklService.isPklWithinPeriod(
+            Map<String, dynamic>.from(pData),
+          );
           pNama = per['nama_perusahaan'] ?? '-';
           pStatus = pData['status_label'] ?? pData['status'] ?? 'Ditempatkan';
           pAlamat = per['alamat_perusahaan'] ?? '-';
@@ -1079,7 +1082,7 @@ class _StudentDashboardHeaderState extends State<StudentDashboardHeader> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Status PKL: $statusPklText ${pklNamaPerusahaan != '-' && pklNamaPerusahaan.isNotEmpty ? '($pklNamaPerusahaan)' : ''}',
+                          'Status PKL: $statusPklText${pklNamaPerusahaan != '-' && pklNamaPerusahaan.isNotEmpty && !statusPklText.contains(pklNamaPerusahaan) ? ' ($pklNamaPerusahaan)' : ''}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11.5,

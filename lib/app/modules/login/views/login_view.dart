@@ -152,40 +152,62 @@ class _LoginSiawiState extends State<LoginSiawi> {
             jsonResponse['children'] ?? userData['children'] ?? [];
         String childrenJson = jsonEncode(childrenList);
 
-        // Validasi Lock Device PKL khusus untuk akun siswa sebelum mengizinkan masuk ke Home
+        // Validasi Lock Device PKL khusus untuk akun siswa (hanya aktif selama rentang tanggal_mulai s/d tanggal_selesai)
         if (role == 'siswa' && idSiswaAPI.isNotEmpty) {
           final pklTarget = await PklService.getStatusPresensi(idSiswaAPI);
-          final aturan = pklTarget?['aturan_presensi'];
-          if (aturan is Map && aturan['is_device_locked'] == true) {
-            final regDeviceId = (aturan['device_id'] ??
-                    aturan['registered_device_id'] ??
-                    pklTarget?['device_id'] ??
-                    '')
-                .toString()
-                .trim();
-            final regDeviceName =
-                (aturan['device_terdaftar'] ?? '').toString().trim();
-
-            bool isMismatch = false;
-            if (regDeviceId.isNotEmpty) {
-              isMismatch = regDeviceId != currentDeviceId;
-            } else if (regDeviceName.isNotEmpty &&
-                regDeviceName != '-' &&
-                regDeviceName.toLowerCase() != 'valid') {
-              isMismatch =
-                  regDeviceName.toLowerCase() != currentDeviceName.toLowerCase();
+          if (pklTarget != null) {
+            final Map<String, dynamic> mergedPkl =
+                Map<String, dynamic>.from(pklTarget);
+            if (mergedPkl['tanggal_mulai'] == null ||
+                mergedPkl['tanggal_selesai'] == null) {
+              try {
+                final homeRes =
+                    await ApiService.get('/home/$idSiswaAPI', silent: true);
+                final siswaPkl = homeRes?['siswaPkl'];
+                if (siswaPkl is Map) {
+                  mergedPkl['tanggal_mulai'] ??= siswaPkl['tanggal_mulai'];
+                  mergedPkl['tanggal_selesai'] ??= siswaPkl['tanggal_selesai'];
+                  mergedPkl['status'] ??= siswaPkl['status'];
+                }
+              } catch (_) {}
             }
 
-            if (isMismatch) {
-              if (mounted) {
-                await _showDeviceLockedDialog(
-                  registeredDevice: regDeviceName.isNotEmpty
-                      ? regDeviceName
-                      : 'Perangkat Terdaftar',
-                  currentDevice: currentDeviceName,
-                );
+            final bool isWithinPklPeriod =
+                PklService.isPklWithinPeriod(mergedPkl);
+            final aturan = mergedPkl['aturan_presensi'];
+            if (isWithinPklPeriod &&
+                aturan is Map &&
+                aturan['is_device_locked'] == true) {
+              final regDeviceId = (aturan['device_id'] ??
+                      aturan['registered_device_id'] ??
+                      mergedPkl['device_id'] ??
+                      '')
+                  .toString()
+                  .trim();
+              final regDeviceName =
+                  (aturan['device_terdaftar'] ?? '').toString().trim();
+
+              bool isMismatch = false;
+              if (regDeviceId.isNotEmpty) {
+                isMismatch = regDeviceId != currentDeviceId;
+              } else if (regDeviceName.isNotEmpty &&
+                  regDeviceName != '-' &&
+                  regDeviceName.toLowerCase() != 'valid') {
+                isMismatch = regDeviceName.toLowerCase() !=
+                    currentDeviceName.toLowerCase();
               }
-              return;
+
+              if (isMismatch) {
+                if (mounted) {
+                  await _showDeviceLockedDialog(
+                    registeredDevice: regDeviceName.isNotEmpty
+                        ? regDeviceName
+                        : 'Perangkat Terdaftar',
+                    currentDevice: currentDeviceName,
+                  );
+                }
+                return;
+              }
             }
           }
         }
