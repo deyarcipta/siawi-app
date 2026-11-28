@@ -363,14 +363,14 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
       width: double.infinity,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF4C3EC7), Color(0xFF6B5DE8)],
+          colors: [Color(0xFF0F766E), Color(0xFF0D9488), Color(0xFF14B8A6)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4C3EC7).withValues(alpha: 0.28),
+            color: const Color(0xFF0F766E).withValues(alpha: 0.28),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -494,14 +494,14 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF4C3EC7),
+                              color: Color(0xFF0F766E),
                             ),
                           ),
                           SizedBox(width: 4),
                           Icon(
                             Icons.arrow_forward_ios_rounded,
                             size: 11,
-                            color: Color(0xFF4C3EC7),
+                            color: Color(0xFF0F766E),
                           ),
                         ],
                       ),

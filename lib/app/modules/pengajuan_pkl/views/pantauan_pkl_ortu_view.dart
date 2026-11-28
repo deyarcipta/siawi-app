@@ -194,14 +194,14 @@ class _PantauanPklOrtuViewState extends State<PantauanPklOrtuView> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF4C3EC7), Color(0xFF6B5DE8)],
+                        colors: [Color(0xFF0F766E), Color(0xFF0D9488), Color(0xFF14B8A6)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF4C3EC7).withValues(alpha: 0.25),
+                          color: const Color(0xFF0F766E).withValues(alpha: 0.25),
                           blurRadius: 14,
                           offset: const Offset(0, 6),
                         ),

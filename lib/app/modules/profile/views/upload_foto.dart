@@ -163,14 +163,14 @@ class _UploadFotoState extends State<UploadFoto> {
                                       fileFoto!.isNotEmpty &&
                                       fileFoto != 'null'
                                   ? Transform.scale(
-                                      scale: 1.18,
-                                      alignment: Alignment.topCenter,
+                                      scale: 1.16,
+                                      alignment: Alignment.center,
                                       child: Image.network(
                                         'https://siawi.smkwisataindonesia.sch.id/storage/foto-siswa/$fileFoto',
                                         width: 150,
                                         height: 150,
                                         fit: BoxFit.cover,
-                                        alignment: Alignment.topCenter,
+                                        alignment: const Alignment(0, -0.75),
                                         errorBuilder: (_, __, ___) =>
                                             Image.asset(
                                           'assets/images/avatar_male.png',

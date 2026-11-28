@@ -963,14 +963,14 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
                                 child: ClipOval(
                                   child: cPhoto.isNotEmpty
                                       ? Transform.scale(
-                                          scale: 1.18,
-                                          alignment: Alignment.topCenter,
+                                          scale: 1.16,
+                                          alignment: Alignment.center,
                                           child: Image.network(
                                             cPhoto,
                                             width: 34,
                                             height: 34,
                                             fit: BoxFit.cover,
-                                            alignment: Alignment.topCenter,
+                                            alignment: const Alignment(0, -0.75),
                                             errorBuilder: (_, __, ___) =>
                                                 Image.asset(
                                               cAvatar,
@@ -1228,14 +1228,14 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
                             child: ClipOval(
                               child: mainPhoto.isNotEmpty
                                   ? Transform.scale(
-                                      scale: 1.18,
-                                      alignment: Alignment.topCenter,
+                                      scale: 1.16,
+                                      alignment: Alignment.center,
                                       child: Image.network(
                                         mainPhoto,
                                         width: double.infinity,
                                         height: double.infinity,
                                         fit: BoxFit.cover,
-                                        alignment: Alignment.topCenter,
+                                        alignment: const Alignment(0, -0.75),
                                         errorBuilder: (_, __, ___) =>
                                             Image.asset(
                                           _getDefaultAvatarAsset(),

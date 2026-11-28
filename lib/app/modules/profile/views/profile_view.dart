@@ -360,12 +360,12 @@ class _ProfileViewState extends State<ProfileView> {
               child: ClipOval(
                 child: photoUrl.isNotEmpty
                     ? Transform.scale(
-                        scale: 1.18,
-                        alignment: Alignment.topCenter,
+                        scale: 1.16,
+                        alignment: Alignment.center,
                         child: Image.network(
                           photoUrl,
                           fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
+                          alignment: const Alignment(0, -0.75),
                           width: 88,
                           height: 88,
                           loadingBuilder: (context, child, progress) {

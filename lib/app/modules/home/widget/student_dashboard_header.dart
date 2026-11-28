@@ -422,14 +422,14 @@ class _StudentDashboardHeaderState extends State<StudentDashboardHeader> {
     String photoUrl = _getStudentPhotoUrl(fileFoto);
     if (photoUrl.isNotEmpty) {
       return Transform.scale(
-        scale: 1.18,
-        alignment: Alignment.topCenter,
+        scale: 1.16,
+        alignment: Alignment.center,
         child: CachedNetworkImage(
           imageUrl: photoUrl,
           width: double.infinity,
           height: double.infinity,
           fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
+          alignment: const Alignment(0, -0.75),
           placeholder: (context, url) => Container(
             color: const Color(0xFFEEF2FF),
             child: const Center(

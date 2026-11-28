@@ -505,14 +505,14 @@ class _QrCodeState extends State<QrCode> {
                         borderRadius: BorderRadius.circular(1),
                         child: photoUrl.isNotEmpty
                             ? Transform.scale(
-                                scale: 1.18,
-                                alignment: Alignment.topCenter,
+                                scale: 1.16,
+                                alignment: Alignment.center,
                                 child: Image.network(
                                   photoUrl,
                                   width: double.infinity,
                                   height: double.infinity,
                                   fit: BoxFit.cover,
-                                  alignment: Alignment.topCenter,
+                                  alignment: const Alignment(0, -0.75),
                                   errorBuilder: (context, error, stackTrace) =>
                                       Image.asset(
                                     defaultAsset,
