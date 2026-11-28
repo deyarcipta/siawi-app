@@ -15,6 +15,7 @@ class QrCode extends StatefulWidget {
 
 class _QrCodeState extends State<QrCode> {
   bool _loading = true;
+  bool _qrError = false;
   String? _qrCodeSvg;
 
   String? _namaSiswa;
@@ -47,23 +48,21 @@ class _QrCodeState extends State<QrCode> {
   }
 
   void _applyData(Map<String, dynamic> data) {
-    setState(() {
-      _namaSiswa = data['nama_siswa']?.toString().toUpperCase();
-      _nis = data['nis']?.toString();
-      _nisn = data['nisn']?.toString();
-      _fileFoto = data['foto']?.toString();
-      _jenisKelamin = data['jenis_kelamin']?.toString();
-      _tmptLahir = data['tmpt_lahir']?.toString();
-      _tglLahir = data['tgl_lahir']?.toString();
-      _namaJurusan = data['nama_jurusan']?.toString();
-      _alamat = data['alamat']?.toString();
-      _rt = data['rt']?.toString();
-      _rw = data['rw']?.toString();
-      _noRumah = data['no_rumah']?.toString();
-      _kel = data['kel']?.toString();
-      _kec = data['kec']?.toString();
-      _kota = data['kota']?.toString();
-    });
+    _namaSiswa = data['nama_siswa']?.toString().toUpperCase();
+    _nis = data['nis']?.toString();
+    _nisn = data['nisn']?.toString();
+    _fileFoto = data['foto']?.toString();
+    _jenisKelamin = data['jenis_kelamin']?.toString();
+    _tmptLahir = data['tmpt_lahir']?.toString();
+    _tglLahir = data['tgl_lahir']?.toString();
+    _namaJurusan = data['nama_jurusan']?.toString();
+    _alamat = data['alamat']?.toString();
+    _rt = data['rt']?.toString();
+    _rw = data['rw']?.toString();
+    _noRumah = data['no_rumah']?.toString();
+    _kel = data['kel']?.toString();
+    _kec = data['kec']?.toString();
+    _kota = data['kota']?.toString();
   }
 
   Future<void> _loadStudentData() async {
@@ -115,15 +114,27 @@ class _QrCodeState extends State<QrCode> {
   }
 
   Future<void> _fetchQRCode(String studentNis) async {
+    if (mounted) {
+      setState(() {
+        _qrError = false;
+      });
+    }
     try {
       final svgData =
-          await ApiService.getRaw('/generate-qrcode?data=$studentNis');
+          await ApiService.getRaw('/generate-qrcode?data=$studentNis', forceRefresh: true);
       if (mounted) {
         setState(() {
           _qrCodeSvg = svgData;
+          _qrError = svgData.trim().isEmpty;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _qrError = true;
+        });
+      }
+    }
   }
 
   String _formatTTL(String? tempat, String? tanggal) {
@@ -493,14 +504,30 @@ class _QrCodeState extends State<QrCode> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(1),
                         child: photoUrl.isNotEmpty
-                            ? Image.network(
-                                photoUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Image.asset(defaultAsset,
-                                        fit: BoxFit.cover),
+                            ? Transform.scale(
+                                scale: 1.18,
+                                alignment: Alignment.topCenter,
+                                child: Image.network(
+                                  photoUrl,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.topCenter,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Image.asset(
+                                    defaultAsset,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
                               )
-                            : Image.asset(defaultAsset, fit: BoxFit.cover),
+                            : Image.asset(
+                                defaultAsset,
+                                width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -653,20 +680,57 @@ class _QrCodeState extends State<QrCode> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            child: _qrCodeSvg == null
-                ? const SizedBox(
-                    width: 170,
-                    height: 170,
-                    child: Center(
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    ),
-                  )
-                : SvgPicture.string(
+            child: _qrCodeSvg != null && _qrCodeSvg!.isNotEmpty
+                ? SvgPicture.string(
                     _qrCodeSvg!,
                     width: 170,
                     height: 170,
                     fit: BoxFit.contain,
-                  ),
+                  )
+                : _qrError
+                    ? SizedBox(
+                        width: 170,
+                        height: 170,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.qr_code_2_rounded,
+                              size: 40,
+                              color: Color(0xFF94A3B8),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Gagal memuat QR Code',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton.icon(
+                              onPressed: () {
+                                if (_nis != null && _nis!.isNotEmpty) {
+                                  _fetchQRCode(_nis!);
+                                } else {
+                                  _loadStudentData();
+                                }
+                              },
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('Coba Lagi'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox(
+                        width: 170,
+                        height: 170,
+                        child: Center(
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        ),
+                      ),
           ),
           const SizedBox(height: 14),
 

@@ -6,6 +6,7 @@ import 'package:siawi_app/app/modules/about/views/about_view.dart';
 import 'package:siawi_app/app/modules/home/views/home_view.dart';
 import 'package:siawi_app/app/modules/jadwal/views/jadwal_view.dart';
 import 'package:siawi_app/app/modules/modul/views/modul_mapel_view.dart';
+import 'package:siawi_app/app/modules/notifikasi/views/notifikasi_view.dart';
 import 'package:siawi_app/app/modules/point_siswa/views/point_siswa_view.dart';
 import 'package:siawi_app/app/modules/profile/views/profile_view.dart';
 import 'package:get/get.dart';
@@ -30,6 +31,7 @@ class _MyHomePageState extends State<MyHomePage> {
   bool _showBottomNavBar = true;
   StreamSubscription<String>? _tokenRefreshSub;
   StreamSubscription<RemoteMessage>? _messageSub;
+  StreamSubscription<RemoteMessage>? _messageOpenedSub;
 
   void _toggleBottomNavBar(bool show) {
     setState(() {
@@ -40,6 +42,9 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<void> SignOut() async {
     _tokenRefreshSub?.cancel();
     _messageSub?.cancel();
+    _messageOpenedSub?.cancel();
+
+    ApiService.clearCache();
 
     SharedPreferences preferences = await SharedPreferences.getInstance();
     await preferences.setInt("value", 0);
@@ -52,6 +57,17 @@ class _MyHomePageState extends State<MyHomePage> {
     await preferences.remove("namaOrtu");
     await preferences.remove("idOrangTua");
     await preferences.remove("childrenJson");
+    await preferences.remove("is_pkl_level");
+
+    // Bersihkan seluruh cache lokal milik akun sebelumnya
+    final keysToRemove = preferences
+        .getKeys()
+        .where((k) => k.startsWith('cached_'))
+        .toList();
+    for (final k in keysToRemove) {
+      await preferences.remove(k);
+    }
+
     MyHomePage.activeRole = 'siswa';
 
     if (mounted) {
@@ -92,6 +108,7 @@ class _MyHomePageState extends State<MyHomePage> {
   void dispose() {
     _tokenRefreshSub?.cancel();
     _messageSub?.cancel();
+    _messageOpenedSub?.cancel();
     super.dispose();
   }
 
@@ -136,9 +153,34 @@ class _MyHomePageState extends State<MyHomePage> {
           duration: const Duration(seconds: 4),
           margin: const EdgeInsets.all(15),
           borderRadius: 15,
+          onTap: (_) => _openNotificationsPage(),
         );
       }
     });
+
+    // Handler saat pengguna mengetuk notifikasi dari tray ketika app di background
+    _messageOpenedSub?.cancel();
+    _messageOpenedSub =
+        FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      _openNotificationsPage();
+    });
+
+    // Handler saat aplikasi dibuka dari kondisi terminated lewat ketukan notifikasi
+    try {
+      final initialMessage = await messaging.getInitialMessage();
+      if (initialMessage != null && mounted) {
+        _openNotificationsPage();
+      }
+    } catch (e) {
+      debugPrint('Error checking initial FCM message: $e');
+    }
+  }
+
+  void _openNotificationsPage() {
+    if (!mounted) return;
+    _navigatorKey.currentState?.push(
+      MaterialPageRoute(builder: (_) => NotifikasiView(SignOut)),
+    );
   }
 
   Future<void> _sendTokenToServer(String token) async {

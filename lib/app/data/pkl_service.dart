@@ -7,37 +7,47 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:siawi_app/app/data/api_service.dart';
 
 class PklService {
-  /// Mendapatkan ID unik perangkat (Android ID / iOS Identifier) untuk Lock Device
+  /// Mendapatkan ID unik perangkat yang persisten untuk Lock Device
   static Future<Map<String, String>> getDeviceInfo() async {
     final DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-    String deviceId = '';
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    String deviceId = prefs.getString('pkl_unique_device_id') ?? '';
     String deviceName = 'Perangkat Mobile';
 
     try {
       if (Platform.isAndroid) {
         final AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-        deviceId = androidInfo.id; // Unique Android hardware/build ID
         deviceName = '${androidInfo.brand} ${androidInfo.model}';
+        if (deviceId.isEmpty) {
+          final randomPart = Random.secure().nextInt(999999999);
+          final modelTag = androidInfo.model.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+          deviceId = 'and_${modelTag}_${DateTime.now().millisecondsSinceEpoch}_$randomPart';
+          await prefs.setString('pkl_unique_device_id', deviceId);
+        }
       } else if (Platform.isIOS) {
         final IosDeviceInfo iosInfo = await deviceInfo.iosInfo;
-        deviceId = iosInfo.identifierForVendor ?? '';
         deviceName = '${iosInfo.name} ${iosInfo.model}';
+        if (deviceId.isEmpty) {
+          deviceId = iosInfo.identifierForVendor ?? '';
+          if (deviceId.isNotEmpty) {
+            await prefs.setString('pkl_unique_device_id', deviceId);
+          }
+        }
       } else {
-        deviceId = 'device_${Platform.operatingSystem}';
         deviceName = Platform.operatingSystem;
       }
     } catch (e) {
       debugPrint('Error getting device info: $e');
     }
 
-    // Fallback jika deviceId kosong
+    // Fallback jika deviceId masih kosong
     if (deviceId.isEmpty) {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
       deviceId = prefs.getString('fallback_device_uuid') ?? '';
       if (deviceId.isEmpty) {
-        deviceId = 'uuid_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(999999)}';
+        deviceId = 'uuid_${DateTime.now().millisecondsSinceEpoch}_${Random.secure().nextInt(999999999)}';
         await prefs.setString('fallback_device_uuid', deviceId);
       }
+      await prefs.setString('pkl_unique_device_id', deviceId);
     }
 
     return {

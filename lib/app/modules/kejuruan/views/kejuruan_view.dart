@@ -168,66 +168,249 @@ class _KejuruanViewState extends State<KejuruanView> {
     // 2. Fetch live data dari API di siawi-admin
     if (idSiswa != null) {
       try {
-        final res = await ApiService.get(
-          '/kejuruan/dashboard/$idSiswa',
-          forceRefresh: true,
-          silent: true,
-        );
-        if (res != null && res['success'] == true && res['data'] != null) {
-          final data = res['data'];
-          if (data['nama_siswa'] != null) namaSiswa = data['nama_siswa'];
-          if (data['subtitle'] != null) subtitle = data['subtitle'];
-          if (data['jurusan'] != null) namaJurusan = data['jurusan'];
-          if (data['kelas'] != null) namaKelas = data['kelas'];
-          praktikBerikutnya = data['praktik_berikutnya'] != null
-              ? Map<String, dynamic>.from(data['praktik_berikutnya'])
-              : null;
-          if (data['praktik_hari_ini'] is List &&
-              (data['praktik_hari_ini'] as List).isNotEmpty) {
-            final rawList = (data['praktik_hari_ini'] as List)
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList();
-            // Cek apakah jadwal yang dikembalikan benar-benar hari ini
-            final firstBadge =
-                (rawList.first['badge'] ?? rawList.first['badge_waktu'] ?? '')
-                    .toString()
-                    .toLowerCase();
-            if (firstBadge.contains('hari ini')) {
-              praktikHariIniList = rawList;
+        try {
+          final res = await ApiService.get(
+            '/kejuruan/dashboard/$idSiswa',
+            forceRefresh: true,
+            silent: true,
+          );
+          if (res != null && res['success'] == true && res['data'] != null) {
+            final data = res['data'];
+            if (data['nama_siswa'] != null) {
+              namaSiswa = data['nama_siswa'].toString();
+            }
+            if (data['subtitle'] != null) {
+              subtitle = data['subtitle'].toString();
+            }
+            if (data['jurusan'] != null) {
+              namaJurusan = data['jurusan'].toString();
+            }
+            if (data['kelas'] != null) {
+              namaKelas = data['kelas'].toString();
+            }
+            praktikBerikutnya = data['praktik_berikutnya'] != null
+                ? Map<String, dynamic>.from(data['praktik_berikutnya'])
+                : null;
+            if (data['praktik_hari_ini'] is List &&
+                (data['praktik_hari_ini'] as List).isNotEmpty) {
+              final rawList = (data['praktik_hari_ini'] as List)
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
+              // Cek apakah jadwal yang dikembalikan benar-benar hari ini
+              final firstBadge =
+                  (rawList.first['badge'] ?? rawList.first['badge_waktu'] ?? '')
+                      .toString()
+                      .toLowerCase();
+              if (firstBadge.contains('hari ini')) {
+                praktikHariIniList = rawList;
+              } else {
+                praktikHariIniList = [];
+              }
+            } else if (praktikBerikutnya != null) {
+              final badgeStr =
+                  (praktikBerikutnya!['badge'] ??
+                          praktikBerikutnya!['badge_waktu'] ??
+                          '')
+                      .toString()
+                      .toLowerCase();
+              if (badgeStr.contains('hari ini')) {
+                praktikHariIniList = [praktikBerikutnya!];
+              } else {
+                praktikHariIniList = [];
+              }
             } else {
               praktikHariIniList = [];
             }
-          } else if (praktikBerikutnya != null) {
-            final badgeStr =
-                (praktikBerikutnya!['badge'] ??
-                        praktikBerikutnya!['badge_waktu'] ??
-                        '')
-                    .toString()
-                    .toLowerCase();
-            if (badgeStr.contains('hari ini')) {
-              praktikHariIniList = [praktikBerikutnya!];
-            } else {
-              praktikHariIniList = [];
+            if (data['stats'] != null) {
+              var stats = data['stats'];
+              final rawKehadiran =
+                  stats['kehadiran_praktik']?.toString().trim() ?? '';
+              if (rawKehadiran.isNotEmpty && rawKehadiran != 'null') {
+                kehadiranPraktik =
+                    rawKehadiran.endsWith('%') ? rawKehadiran : '$rawKehadiran%';
+              }
+              kehadiranSesi =
+                  stats['kehadiran_sesi']?.toString() ?? "(0/0 Sesi)";
+              kehadiranBadge = stats['kehadiran_badge']?.toString() ?? "-";
+              rataRataNilai = stats['rata_rata_nilai']?.toString() ?? "0";
+              predikatNilai = stats['predikat']?.toString() ?? "-";
+              kompetensiBadge = stats['kompetensi_badge']?.toString() ?? "-";
+              statusRemedialModul = stats['remedial_modul']?.toString() ?? "";
+              remedialTopik = stats['remedial_topik']?.toString() ?? "";
+              remedialTarget = stats['remedial_kkm']?.toString() ?? "";
             }
-          } else {
-            praktikHariIniList = [];
+            peminjamanAlat = data['peminjaman_alat'] != null
+                ? Map<String, dynamic>.from(data['peminjaman_alat'])
+                : null;
           }
-          if (data['stats'] != null) {
-            var stats = data['stats'];
-            kehadiranPraktik = stats['kehadiran_praktik'] ?? "0%";
-            kehadiranSesi = stats['kehadiran_sesi'] ?? "(0/0 Sesi)";
-            kehadiranBadge = stats['kehadiran_badge'] ?? "-";
-            rataRataNilai = stats['rata_rata_nilai']?.toString() ?? "0";
-            predikatNilai = stats['predikat'] ?? "-";
-            kompetensiBadge = stats['kompetensi_badge'] ?? "-";
-            statusRemedialModul = stats['remedial_modul'] ?? "";
-            remedialTopik = stats['remedial_topik'] ?? "";
-            remedialTarget = stats['remedial_kkm'] ?? "";
-          }
-          peminjamanAlat = data['peminjaman_alat'] != null
-              ? Map<String, dynamic>.from(data['peminjaman_alat'])
-              : null;
-        }
+        } catch (_) {}
+
+        // Sinkronisasi langsung dari /kejuruan/presensi & /kejuruan/nilai jika stats dashboard masih 0/kosong
+        final bool needSyncKehadiran = kehadiranPraktik == "0%" ||
+            kehadiranPraktik == "0" ||
+            kehadiranSesi.contains("0/0");
+        final double parsedAvg = double.tryParse(
+                rataRataNilai.replaceAll(',', '.').trim()) ??
+            0.0;
+        final bool needSyncNilai = parsedAvg <= 0;
+
+        await Future.wait([
+          if (needSyncKehadiran)
+            () async {
+              try {
+                final resPresensi = await ApiService.get(
+                  '/kejuruan/presensi/$idSiswa',
+                  forceRefresh: true,
+                  silent: true,
+                );
+                if (resPresensi != null &&
+                    resPresensi['success'] == true &&
+                    resPresensi['data'] is Map) {
+                  final pData = resPresensi['data'];
+                  int hadir = 0;
+                  int total = 0;
+                  String persenStr = '0%';
+
+                  if (pData['summary'] is Map) {
+                    final summary = pData['summary'];
+                    hadir = int.tryParse(summary['hadir']?.toString() ?? '0') ?? 0;
+                    total = int.tryParse(
+                            summary['total_pertemuan']?.toString() ?? '0') ??
+                        0;
+                    final rawPersen = summary['persentase']?.toString().trim() ?? '';
+                    if (rawPersen.isNotEmpty && rawPersen != 'null') {
+                      persenStr =
+                          rawPersen.endsWith('%') ? rawPersen : '$rawPersen%';
+                    }
+                  }
+
+                  // Fallback hitung manual dari riwayat jika summary total_pertemuan 0
+                  if (total == 0 && pData['riwayat'] is List) {
+                    final List riwayat = pData['riwayat'];
+                    if (riwayat.isNotEmpty) {
+                      total = riwayat.length;
+                      hadir = riwayat.where((it) {
+                        final st = (it['status'] ?? it['keterangan'] ?? '')
+                            .toString()
+                            .toLowerCase();
+                        return st.contains('hadir') || st == 'h';
+                      }).length;
+                      final pct = ((hadir / total) * 100).round();
+                      persenStr = '$pct%';
+                    }
+                  }
+
+                  if (total > 0) {
+                    final double pctNum = double.tryParse(
+                            persenStr.replaceAll('%', '').trim()) ??
+                        ((hadir / total) * 100);
+                    kehadiranPraktik = persenStr == '0%' && hadir > 0
+                        ? '${((hadir / total) * 100).round()}%'
+                        : persenStr;
+                    kehadiranSesi = '($hadir/$total Sesi)';
+                    if (pctNum >= 90) {
+                      kehadiranBadge = 'Sangat Disiplin';
+                    } else if (pctNum >= 75) {
+                      kehadiranBadge = 'Disiplin';
+                    } else {
+                      kehadiranBadge = 'Perlu Ditingkatkan';
+                    }
+                  }
+                }
+              } catch (_) {}
+            }(),
+          if (needSyncNilai)
+            () async {
+              try {
+                final resNilai = await ApiService.get(
+                  '/kejuruan/nilai/$idSiswa',
+                  forceRefresh: true,
+                  silent: true,
+                );
+                if (resNilai != null &&
+                    resNilai['success'] == true &&
+                    resNilai['data'] is List) {
+                  final List rawList = resNilai['data'];
+                  if (rawList.isNotEmpty) {
+                    double totalNilai = 0;
+                    int countValid = 0;
+                    int remedialCount = 0;
+                    Map<String, dynamic>? firstRemedial;
+
+                    for (final item in rawList) {
+                      final m = Map<String, dynamic>.from(item);
+                      final penilaian =
+                          m['penilaian'] is Map ? m['penilaian'] : {};
+                      final double kkm = double.tryParse((m['kkm'] ??
+                                  penilaian['kkm_saat_penilaian'] ??
+                                  penilaian['kkm'] ??
+                                  '75')
+                              .toString()) ??
+                          75.0;
+                      final double val = double.tryParse(
+                              (m['nilai_akhir'] ?? m['nilai'] ?? '0')
+                                  .toString()) ??
+                          0.0;
+                      totalNilai += val;
+                      countValid++;
+
+                      final bool perluRem = m['perlu_remedial'] == true ||
+                          m['status_kompetensi'] == 'belum_kompeten' ||
+                          val < kkm;
+                      if (perluRem) {
+                        remedialCount++;
+                        firstRemedial ??= m;
+                      }
+                    }
+
+                    if (countValid > 0) {
+                      final double avg = totalNilai / countValid;
+                      rataRataNilai = avg % 1 == 0
+                          ? avg.toInt().toString()
+                          : avg.toStringAsFixed(1);
+
+                      if (avg >= 90) {
+                        predikatNilai = 'Predikat A';
+                      } else if (avg >= 85) {
+                        predikatNilai = 'Predikat A-';
+                      } else if (avg >= 80) {
+                        predikatNilai = 'Predikat B+';
+                      } else if (avg >= 75) {
+                        predikatNilai = 'Predikat B';
+                      } else {
+                        predikatNilai = 'Predikat C';
+                      }
+
+                      kompetensiBadge =
+                          remedialCount == 0 ? 'Kompeten' : 'Perlu Remedial';
+
+                      if (firstRemedial != null &&
+                          statusRemedialModul.isEmpty) {
+                        final pen = firstRemedial['penilaian'] is Map
+                            ? firstRemedial['penilaian']
+                            : {};
+                        final mod =
+                            pen['modul'] is Map ? pen['modul'] : {};
+                        statusRemedialModul = (mod['kode_modul'] ??
+                                firstRemedial['kode_modul'] ??
+                                'Praktik Kejuruan')
+                            .toString();
+                        remedialTopik = (mod['judul'] ??
+                                firstRemedial['judul'] ??
+                                'Penilaian Praktik')
+                            .toString();
+                        remedialTarget = (firstRemedial['kkm'] ??
+                                pen['kkm_saat_penilaian'] ??
+                                pen['kkm'] ??
+                                '75')
+                            .toString();
+                      }
+                    }
+                  }
+                }
+              } catch (_) {}
+            }(),
+        ]);
 
         // Ambil seluruh daftar jadwal praktik siswa agar apabila hari ini ada > 1 jadwal (misal 2 sesi di XII-TKJ), semuanya tampil
         try {

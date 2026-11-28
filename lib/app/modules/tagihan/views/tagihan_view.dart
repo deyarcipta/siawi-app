@@ -66,18 +66,33 @@ class _TagihanViewState extends State<TagihanView> {
   @override
   void initState() {
     super.initState();
-    _initController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _initController();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller?.loadRequest(Uri.parse('about:blank'));
+    _controller = null;
+    super.dispose();
   }
 
   bool _hasError = false;
 
   Future<void> _initController() async {
-    setState(() {
-      isLoading = true;
-      _hasError = false;
-    });
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        _hasError = false;
+      });
+    }
     await _loadStudentData();
     await _fetchTagihan();
+
+    if (!mounted) return;
 
     if (linkTagihan != null && linkTagihan!.isNotEmpty) {
       _controller = WebViewController()
@@ -90,6 +105,7 @@ class _TagihanViewState extends State<TagihanView> {
               if (mounted) {
                 setState(() {
                   isLoading = true;
+                  _hasError = false;
                 });
               }
             },
@@ -100,7 +116,14 @@ class _TagihanViewState extends State<TagihanView> {
                 });
               }
             },
-            onWebResourceError: (WebResourceError error) {},
+            onWebResourceError: (WebResourceError error) {
+              if (error.isForMainFrame == true && mounted) {
+                setState(() {
+                  _hasError = true;
+                  isLoading = false;
+                });
+              }
+            },
             onNavigationRequest: (NavigationRequest request) {
               if (request.url.startsWith('https://www.youtube.com/')) {
                 return NavigationDecision.prevent;
@@ -111,6 +134,11 @@ class _TagihanViewState extends State<TagihanView> {
         )
         ..loadRequest(Uri.parse('$linkTagihan$nis'));
       if (mounted) setState(() {});
+    } else if (mounted) {
+      setState(() {
+        _hasError = true;
+        isLoading = false;
+      });
     }
   }
 

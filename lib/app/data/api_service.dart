@@ -17,6 +17,12 @@ class ApiService {
   static final Map<String, Future<String>> _pendingRawRequests = {};
   static final Map<String, _RawCacheEntry> _rawCache = {};
 
+  /// Bersihkan seluruh cache memori API (misal saat logout atau ganti akun/anak)
+  static void clearCache() {
+    _cache.clear();
+    _rawCache.clear();
+  }
+
   // Helper to handle response status and potential non-JSON formats
   static dynamic _processResponse(http.Response response, {bool silent = false}) {
     if (response.statusCode >= 200 && response.statusCode < 300) {

@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -15,6 +15,7 @@ import '../controllers/login_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:siawi_app/app/data/api_service.dart';
+import 'package:siawi_app/app/data/pkl_service.dart';
 
 class LoginView extends GetView<LoginController> {
   const LoginView({super.key});
@@ -38,7 +39,7 @@ class LoginSiawi extends StatefulWidget {
 
 Future<void> _launchURL() async {
   const String message =
-      "Halo Admin Helpdesk SMK Wisata Indonesia,\nSaya mengalami kendala saat hendak login ke aplikasi SIAWI Mobile. Mohon bantuannya untuk pengecekan akun saya.\n\n• Nama / Akun: \n• Kendala: \n\nTerima kasih.";
+      "Halo Admin Helpdesk SMK Wisata Indonesia,\nSaya mengalami kendala saat hendak login ke aplikasi SIAWI Mobile. Mohon bantuannya untuk pengecekan akun saya.\n\nâ€¢ Nama / Akun: \nâ€¢ Kendala: \n\nTerima kasih.";
   final Uri url = Uri.parse(
     "https://wa.me/6285172331507?text=${Uri.encodeComponent(message)}",
   );
@@ -127,19 +128,18 @@ class _LoginSiawiState extends State<LoginSiawi> {
     setState(() => _isSubmitting = true);
 
     try {
+      final dev = await PklService.getDeviceInfo();
+      final currentDeviceId = (dev['device_id'] ?? '').trim();
+      final currentDeviceName = (dev['device_name'] ?? 'Perangkat ini').trim();
+
       final jsonResponse = await ApiService.post('/login', {
         'nis': nis.trim(),
         'password': password.trim(),
+        'device_id': currentDeviceId,
+        'device_name': currentDeviceName,
       });
 
       if (jsonResponse != null && jsonResponse['success'] == true) {
-        Fluttertoast.showToast(
-          msg: jsonResponse['message'] ?? 'Login Berhasil',
-          backgroundColor: const Color(0xFF10B981),
-          textColor: Colors.white,
-          toastLength: Toast.LENGTH_SHORT,
-        );
-
         var userData = jsonResponse['data'];
         int value = 1;
         var role =
@@ -151,6 +151,51 @@ class _LoginSiawiState extends State<LoginSiawi> {
         var childrenList =
             jsonResponse['children'] ?? userData['children'] ?? [];
         String childrenJson = jsonEncode(childrenList);
+
+        // Validasi Lock Device PKL khusus untuk akun siswa sebelum mengizinkan masuk ke Home
+        if (role == 'siswa' && idSiswaAPI.isNotEmpty) {
+          final pklTarget = await PklService.getStatusPresensi(idSiswaAPI);
+          final aturan = pklTarget?['aturan_presensi'];
+          if (aturan is Map && aturan['is_device_locked'] == true) {
+            final regDeviceId = (aturan['device_id'] ??
+                    aturan['registered_device_id'] ??
+                    pklTarget?['device_id'] ??
+                    '')
+                .toString()
+                .trim();
+            final regDeviceName =
+                (aturan['device_terdaftar'] ?? '').toString().trim();
+
+            bool isMismatch = false;
+            if (regDeviceId.isNotEmpty) {
+              isMismatch = regDeviceId != currentDeviceId;
+            } else if (regDeviceName.isNotEmpty &&
+                regDeviceName != '-' &&
+                regDeviceName.toLowerCase() != 'valid') {
+              isMismatch =
+                  regDeviceName.toLowerCase() != currentDeviceName.toLowerCase();
+            }
+
+            if (isMismatch) {
+              if (mounted) {
+                await _showDeviceLockedDialog(
+                  registeredDevice: regDeviceName.isNotEmpty
+                      ? regDeviceName
+                      : 'Perangkat Terdaftar',
+                  currentDevice: currentDeviceName,
+                );
+              }
+              return;
+            }
+          }
+        }
+
+        Fluttertoast.showToast(
+          msg: jsonResponse['message'] ?? 'Login Berhasil',
+          backgroundColor: const Color(0xFF10B981),
+          textColor: Colors.white,
+          toastLength: Toast.LENGTH_SHORT,
+        );
 
         // Jika orang tua dan memiliki anak, gunakan anak pertama jika idSiswaAPI kosong
         if (role == 'orang_tua' &&
@@ -171,9 +216,8 @@ class _LoginSiawiState extends State<LoginSiawi> {
         );
 
         if (mounted) {
-          setState(() {
-            MyHomePage.activeRole = role; Get.offAllNamed(Routes.HOME);
-          });
+          MyHomePage.activeRole = role;
+          Get.offAllNamed(Routes.HOME);
         }
       } else {
         var errorMessage =
@@ -198,6 +242,59 @@ class _LoginSiawiState extends State<LoginSiawi> {
         setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  Future<void> _showDeviceLockedDialog({
+    required String registeredDevice,
+    required String currentDevice,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: const [
+            Icon(Icons.phonelink_lock_rounded, color: Color(0xFFDC2626)),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Perangkat Tidak Diizinkan',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Akun PKL Anda sudah terkunci pada perangkat:\n'
+          '• $registeredDevice\n\n'
+          'Login dari perangkat lain ($currentDevice) tidak diizinkan.\n\n'
+          'Silakan gunakan perangkat yang terdaftar atau hubungi Admin/Pembimbing PKL untuk reset perangkat.',
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF334155),
+            height: 1.45,
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4C3EC7),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> savePref({
@@ -777,7 +874,7 @@ class _LoginSiawiState extends State<LoginSiawi> {
 
                       const SizedBox(height: 14),
                       const Text(
-                        "© 2024 SMK Wisata Indonesia Jakarta",
+                        "Â© 2024 SMK Wisata Indonesia Jakarta",
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,

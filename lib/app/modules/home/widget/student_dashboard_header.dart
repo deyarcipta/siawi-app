@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:siawi_app/app/data/api_service.dart';
 import 'package:siawi_app/app/models/menu_item.dart';
 import 'package:siawi_app/app/models/menu_items.dart';
+import 'package:siawi_app/app/modules/notifikasi/views/notifikasi_view.dart';
 import 'package:siawi_app/app/modules/password/views/password_view.dart';
 
 class StudentDashboardHeader extends StatefulWidget {
@@ -61,11 +62,20 @@ class _StudentDashboardHeaderState extends State<StudentDashboardHeader> {
   String attendanceType = 'mesin';   // mesin, piket
   String attendanceJam = '-- : --';
   int attendanceStreak = 0;
+  bool _hasUnreadNotif = false;
 
   @override
   void initState() {
     super.initState();
     _loadPreferences();
+    _checkUnreadNotif();
+  }
+
+  Future<void> _checkUnreadNotif() async {
+    final unread = await NotifikasiView.hasUnreadNotifications(idSiswa: idSiswa);
+    if (mounted) {
+      setState(() => _hasUnreadNotif = unread);
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -411,30 +421,41 @@ class _StudentDashboardHeaderState extends State<StudentDashboardHeader> {
     final defaultAsset = _getDefaultAvatarAsset();
     String photoUrl = _getStudentPhotoUrl(fileFoto);
     if (photoUrl.isNotEmpty) {
-      return CachedNetworkImage(
-        imageUrl: photoUrl,
-        fit: BoxFit.cover,
-        placeholder: (context, url) => Container(
-          color: const Color(0xFFEEF2FF),
-          child: const Center(
-            child: SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Color(0xFF4F46E5),
+      return Transform.scale(
+        scale: 1.18,
+        alignment: Alignment.topCenter,
+        child: CachedNetworkImage(
+          imageUrl: photoUrl,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          placeholder: (context, url) => Container(
+            color: const Color(0xFFEEF2FF),
+            child: const Center(
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF4F46E5),
+                ),
               ),
             ),
           ),
-        ),
-        errorWidget: (context, url, error) => Image.asset(
-          defaultAsset,
-          fit: BoxFit.cover,
+          errorWidget: (context, url, error) => Image.asset(
+            defaultAsset,
+            width: double.infinity,
+            height: double.infinity,
+            fit: BoxFit.cover,
+          ),
         ),
       );
     }
     return Image.asset(
       defaultAsset,
+      width: double.infinity,
+      height: double.infinity,
       fit: BoxFit.cover,
     );
   }
@@ -591,23 +612,43 @@ class _StudentDashboardHeaderState extends State<StudentDashboardHeader> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Tidak ada pemberitahuan baru'),
-                        duration: Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => NotifikasiView(
+                          widget.signOut,
+                          idSiswa: idSiswa,
+                        ),
                       ),
-                    );
+                    ).then((_) => _checkUnreadNotif());
                   },
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.notifications_none_rounded,
-                      size: 24,
-                      color: Colors.white,
-                    ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 24,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (_hasUnreadNotif)
+                        Positioned(
+                          right: 6,
+                          top: 6,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFF3B30),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

@@ -359,30 +359,40 @@ class _ProfileViewState extends State<ProfileView> {
               ),
               child: ClipOval(
                 child: photoUrl.isNotEmpty
-                    ? Image.network(
-                        photoUrl,
-                        fit: BoxFit.cover,
-                        width: 88,
-                        height: 88,
-                        loadingBuilder: (context, child, progress) {
-                          if (progress == null) return child;
-                          return Container(
-                            color: Colors.white.withValues(alpha: 0.3),
-                            child: const Center(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
+                    ? Transform.scale(
+                        scale: 1.18,
+                        alignment: Alignment.topCenter,
+                        child: Image.network(
+                          photoUrl,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          width: 88,
+                          height: 88,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return Container(
+                              color: Colors.white.withValues(alpha: 0.3),
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                        errorBuilder: (context, error, stackTrace) {
-                          return Image.asset(defaultAsset, fit: BoxFit.cover);
-                        },
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Image.asset(
+                              defaultAsset,
+                              width: 88,
+                              height: 88,
+                              fit: BoxFit.cover,
+                            );
+                          },
+                        ),
                       )
                     : Image.asset(defaultAsset, fit: BoxFit.cover),
               ),

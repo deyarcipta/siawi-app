@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:siawi_app/app/data/api_service.dart';
 import 'package:siawi_app/app/models/menu_item.dart';
 import 'package:siawi_app/app/models/menu_items.dart';
+import 'package:siawi_app/app/modules/notifikasi/views/notifikasi_view.dart';
 import 'package:siawi_app/app/modules/password/views/password_view.dart';
 import 'package:siawi_app/utils/colors.dart';
 
@@ -52,11 +53,22 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
   String pklAlamat = "-";
   String pklStatus = "Belum Ditempatkan";
   String? pklPeriode;
+  bool _hasUnreadNotif = false;
 
   @override
   void initState() {
     super.initState();
     _loadPreferences();
+    _checkUnreadNotif();
+  }
+
+  Future<void> _checkUnreadNotif() async {
+    final unread = await NotifikasiView.hasUnreadNotifications(
+      idSiswa: selectedChildId ?? idSiswa,
+    );
+    if (mounted) {
+      setState(() => _hasUnreadNotif = unread);
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -578,13 +590,15 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
           children: [
             GestureDetector(
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Tidak ada pemberitahuan baru'),
-                    duration: Duration(seconds: 2),
-                    behavior: SnackBarBehavior.floating,
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => NotifikasiView(
+                      widget.signOut,
+                      idSiswa: selectedChildId ?? idSiswa,
+                    ),
                   ),
-                );
+                ).then((_) => _checkUnreadNotif());
               },
               child: Stack(
                 clipBehavior: Clip.none,
@@ -602,20 +616,21 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
                       size: 24,
                     ),
                   ),
-                  Positioned(
-                    right: 2,
-                    top: 2,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF3B30),
-                        shape: BoxShape.circle,
-                        border:
-                            Border.all(color: AppColors.mainColor, width: 1.5),
+                  if (_hasUnreadNotif)
+                    Positioned(
+                      right: 2,
+                      top: 2,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF3B30),
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: AppColors.mainColor, width: 1.5),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -936,16 +951,42 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
                                   child['foto']?.toString());
                               String cAvatar = _getDefaultAvatarAsset(
                                   child['jenis_kelamin']?.toString());
-                              return CircleAvatar(
-                                radius: 17,
-                                backgroundColor: isSelected
-                                    ? Colors.white.withValues(alpha: 0.25)
-                                    : const Color(0xFFEDE9FE),
-                                backgroundImage: cPhoto.isNotEmpty
-                                    ? NetworkImage(cPhoto) as ImageProvider
-                                    : AssetImage(cAvatar) as ImageProvider,
-                                onBackgroundImageError:
-                                    cPhoto.isNotEmpty ? (_, __) {} : null,
+                              return Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isSelected
+                                      ? Colors.white.withValues(alpha: 0.25)
+                                      : const Color(0xFFEDE9FE),
+                                ),
+                                child: ClipOval(
+                                  child: cPhoto.isNotEmpty
+                                      ? Transform.scale(
+                                          scale: 1.18,
+                                          alignment: Alignment.topCenter,
+                                          child: Image.network(
+                                            cPhoto,
+                                            width: 34,
+                                            height: 34,
+                                            fit: BoxFit.cover,
+                                            alignment: Alignment.topCenter,
+                                            errorBuilder: (_, __, ___) =>
+                                                Image.asset(
+                                              cAvatar,
+                                              width: 34,
+                                              height: 34,
+                                              fit: BoxFit.cover,
+                                            ),
+                                          ),
+                                        )
+                                      : Image.asset(
+                                          cAvatar,
+                                          width: 34,
+                                          height: 34,
+                                          fit: BoxFit.cover,
+                                        ),
+                                ),
                               );
                             },
                           ),
@@ -1185,17 +1226,31 @@ class _ParentDashboardHeaderState extends State<ParentDashboardHeader> {
                               ],
                             ),
                             child: ClipOval(
-                              child: CircleAvatar(
-                                radius: 27,
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.2),
-                                backgroundImage: mainPhoto.isNotEmpty
-                                    ? NetworkImage(mainPhoto) as ImageProvider
-                                    : AssetImage(_getDefaultAvatarAsset())
-                                        as ImageProvider,
-                                onBackgroundImageError:
-                                    mainPhoto.isNotEmpty ? (_, __) {} : null,
-                              ),
+                              child: mainPhoto.isNotEmpty
+                                  ? Transform.scale(
+                                      scale: 1.18,
+                                      alignment: Alignment.topCenter,
+                                      child: Image.network(
+                                        mainPhoto,
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        fit: BoxFit.cover,
+                                        alignment: Alignment.topCenter,
+                                        errorBuilder: (_, __, ___) =>
+                                            Image.asset(
+                                          _getDefaultAvatarAsset(),
+                                          width: double.infinity,
+                                          height: double.infinity,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    )
+                                  : Image.asset(
+                                      _getDefaultAvatarAsset(),
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      fit: BoxFit.cover,
+                                    ),
                             ),
                           );
                         },

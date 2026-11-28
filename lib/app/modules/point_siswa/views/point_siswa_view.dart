@@ -307,11 +307,18 @@ class _PointSiswaViewState extends State<PointSiswaView> {
                                 child: _fileFoto != null &&
                                         _fileFoto!.isNotEmpty &&
                                         _fileFoto != 'null'
-                                    ? Image.network(
-                                        'https://siawi.smkwisataindonesia.sch.id/storage/foto-siswa/$_fileFoto',
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) =>
-                                            _buildAvatarFallback(),
+                                    ? Transform.scale(
+                                        scale: 1.18,
+                                        alignment: Alignment.topCenter,
+                                        child: Image.network(
+                                          'https://siawi.smkwisataindonesia.sch.id/storage/foto-siswa/$_fileFoto',
+                                          width: double.infinity,
+                                          height: double.infinity,
+                                          fit: BoxFit.cover,
+                                          alignment: Alignment.topCenter,
+                                          errorBuilder: (_, __, ___) =>
+                                              _buildAvatarFallback(),
+                                        ),
                                       )
                                     : _buildAvatarFallback(),
                               ),

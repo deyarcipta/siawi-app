@@ -42,53 +42,58 @@ class _UploadFotoState extends State<UploadFoto> {
   String? fileFoto;
 
   Future<void> _lihatData(String idSiswa) async {
-    setState(() {
-      loading = true;
-    });
+    if (mounted) {
+      setState(() {
+        loading = true;
+      });
+    }
     try {
-      final datasiswa = await ApiService.get('/home/$idSiswa');
+      final datasiswa = await ApiService.get('/home/$idSiswa', forceRefresh: true);
       if (datasiswa != null && datasiswa['data'] != null) {
         var siswaData = datasiswa['data'];
         var kelasData = siswaData['kelas'];
         var jurusanData = siswaData['jurusan'];
-        if (siswaData['nis'] != null) {
+        if (siswaData['nis'] != null && mounted) {
           setState(() {
-            namaSiswa = siswaData['nama_siswa'].toString().toUpperCase();
-            namaKelas = kelasData['nama_kelas'].toString();
-            namaJurusan = jurusanData['nama_jurusan'].toString();
-            fileFoto = siswaData['foto'].toString();
+            namaSiswa = siswaData['nama_siswa']?.toString().toUpperCase();
+            namaKelas = kelasData != null ? kelasData['nama_kelas']?.toString() : null;
+            namaJurusan = jurusanData != null ? jurusanData['nama_jurusan']?.toString() : null;
+            fileFoto = siswaData['foto']?.toString();
           });
         }
       }
     } catch (e) {
-      print('Error fetching data: $e');
+      debugPrint('Error fetching data: $e');
     }
-    setState(() {
-      loading = false;
-    });
+    if (mounted) {
+      setState(() {
+        loading = false;
+      });
+    }
   }
 
   Future<void> _pickImage() async {
     try {
       final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-
+      if (!mounted) return;
       setState(() {
         if (pickedFile != null) {
           _image = File(pickedFile.path);
-        } else {
-          print('No image selected.');
         }
       });
     } catch (e) {
-      print('Error picking image: $e');
+      debugPrint('Error picking image: $e');
     }
   }
 
-  Future<void> _uploadImage(String idSiswa) async {
-    setState(() {
-      loading = true;
-    });
+  Future<bool> _uploadImage(String idSiswa) async {
+    if (mounted) {
+      setState(() {
+        loading = true;
+      });
+    }
 
+    bool isSuccess = false;
     try {
       var request = http.MultipartRequest(
         'POST',
@@ -98,21 +103,25 @@ class _UploadFotoState extends State<UploadFoto> {
         await http.MultipartFile.fromPath('foto', _image!.path),
       );
 
-      var response = await request.send();
+      var response = await request.send().timeout(const Duration(seconds: 25));
 
-      if (response.statusCode == 200) {
-        print('Image uploaded');
-        _lihatData(idSiswa); // Refresh data
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        isSuccess = true;
+        ApiService.clearCache();
+        await _lihatData(idSiswa); // Refresh data
       } else {
-        print('Image upload failed');
+        debugPrint('Image upload failed with status: ${response.statusCode}');
       }
     } catch (e) {
-      print('Error uploading image: $e');
+      debugPrint('Error uploading image: $e');
     }
 
-    setState(() {
-      loading = false;
-    });
+    if (mounted) {
+      setState(() {
+        loading = false;
+      });
+    }
+    return isSuccess;
   }
 
   @override
@@ -150,17 +159,39 @@ class _UploadFotoState extends State<UploadFoto> {
                         padding: const EdgeInsets.only(top: 20),
                         child: ClipOval(
                           child: _image == null
-                              ? Image.network(
-                                  'https://siawi.smkwisataindonesia.sch.id/storage/foto-siswa/$fileFoto',
-                                  width: 150,
-                                  height: 150,
-                                  fit: BoxFit.cover,
-                                )
+                              ? (fileFoto != null &&
+                                      fileFoto!.isNotEmpty &&
+                                      fileFoto != 'null'
+                                  ? Transform.scale(
+                                      scale: 1.18,
+                                      alignment: Alignment.topCenter,
+                                      child: Image.network(
+                                        'https://siawi.smkwisataindonesia.sch.id/storage/foto-siswa/$fileFoto',
+                                        width: 150,
+                                        height: 150,
+                                        fit: BoxFit.cover,
+                                        alignment: Alignment.topCenter,
+                                        errorBuilder: (_, __, ___) =>
+                                            Image.asset(
+                                          'assets/images/avatar_male.png',
+                                          width: 150,
+                                          height: 150,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    )
+                                  : Image.asset(
+                                      'assets/images/avatar_male.png',
+                                      width: 150,
+                                      height: 150,
+                                      fit: BoxFit.cover,
+                                    ))
                               : Image.file(
                                   _image!,
                                   width: 150,
                                   height: 150,
                                   fit: BoxFit.cover,
+                                  alignment: Alignment.topCenter,
                                 ),
                         ),
                       ),
@@ -177,13 +208,22 @@ class _UploadFotoState extends State<UploadFoto> {
                           final messenger = ScaffoldMessenger.of(context);
                           String? idSiswa = await getIdSiswa();
                           if (idSiswa != null && _image != null) {
-                            await _uploadImage(idSiswa);
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text('Foto Berhasil Diubah'),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
+                            final success = await _uploadImage(idSiswa);
+                            if (success) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Foto Berhasil Diubah'),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            } else {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Gagal mengunggah foto. Periksa koneksi Anda.'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           } else {
                             messenger.showSnackBar(
                               const SnackBar(
