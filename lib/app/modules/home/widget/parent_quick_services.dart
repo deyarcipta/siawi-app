@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:siawi_app/app/data/api_service.dart';
+import 'package:siawi_app/app/data/pkl_service.dart';
 import 'package:siawi_app/app/models/jadwal_hari_ini.dart';
 import 'package:siawi_app/app/modules/absensi/views/absensi_view.dart';
 import 'package:siawi_app/app/modules/dokumen_gabungan/views/dokumen_gabungan_view.dart';
 import 'package:siawi_app/app/modules/jadwal/views/jadwal_view.dart';
+import 'package:siawi_app/app/modules/pengajuan_pkl/views/pantauan_pkl_ortu_view.dart';
 import 'package:siawi_app/app/modules/point_siswa/views/point_siswa_view.dart';
 import 'package:siawi_app/app/modules/tagihan/views/tagihan_view.dart';
 import 'package:siawi_app/app/modules/informasi/views/informasi_view.dart';
@@ -50,6 +52,10 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
 
   // Jadwal Hari Ini
   List<JadwalHariIni> jadwalTodayList = [];
+
+  // Status PKL Ananda (Hanya tampil untuk orang tua yang anaknya sedang PKL aktif)
+  bool _hasActivePkl = false;
+  Map<String, dynamic>? _pklTargetData;
 
   @override
   void initState() {
@@ -111,6 +117,9 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
   }
 
   Future<void> _fetchDataForChild(String childId) async {
+    // Cek status PKL aktif ananda secara paralel (tidak memblokir data utama)
+    _fetchPklStatusForChild(childId);
+
     try {
       // 1. Fetch Home API
       final res = await ApiService.get('/home/$childId');
@@ -282,34 +291,266 @@ class _ParentQuickServicesState extends State<ParentQuickServices> {
     }
   }
 
+  Future<void> _fetchPklStatusForChild(String childId) async {
+    if (mounted) {
+      setState(() {
+        _hasActivePkl = false;
+        _pklTargetData = null;
+      });
+    }
+    try {
+      final pklData = await PklService.getStatusPresensi(childId);
+      final bool isActive = pklData != null &&
+          (pklData['perusahaan'] != null || pklData['is_pkl_active'] == true);
+      if (mounted && activeChildId == childId) {
+        setState(() {
+          _hasActivePkl = isActive;
+          _pklTargetData = isActive ? pklData : null;
+        });
+      }
+    } catch (_) {}
+  }
+
+  String _formatPklTime(dynamic raw) {
+    if (raw == null) return '--:--';
+    final s = raw.toString().trim();
+    if (s.isEmpty || s == 'null' || s == '-') return '--:--';
+    return s.length >= 5 ? s.substring(0, 5) : s;
+  }
+
+  /// KARTU KHUSUS ORANG TUA: PANTAUAN KEHADIRAN PKL ANANDA (Hanya muncul jika anak sedang PKL)
+  Widget _buildParentPklCard() {
+    final per = _pklTargetData?['perusahaan'];
+    final presToday = _pklTargetData?['presensi_hari_ini'];
+
+    final String namaPerusahaan =
+        (per?['nama_perusahaan'] ?? 'Lokasi Penempatan PKL').toString();
+    final bool sudahMasuk = presToday?['sudah_masuk'] == true;
+    final bool sudahPulang = presToday?['sudah_pulang'] == true;
+    final String status = (presToday?['status'] ?? 'belum').toString().toLowerCase();
+    final bool isIzinSakit = status == 'izin' || status == 'sakit';
+
+    String statusLabel;
+    String detailJam;
+    Color badgeBg;
+    Color badgeText;
+
+    if (isIzinSakit) {
+      statusLabel = status.toUpperCase();
+      detailJam = 'Ananda mengajukan $status hari ini';
+      badgeBg = const Color(0xFFFEF3C7);
+      badgeText = const Color(0xFFB45309);
+    } else if (sudahMasuk && sudahPulang) {
+      statusLabel = 'SELESAI';
+      detailJam =
+          'Masuk ${_formatPklTime(presToday?['jam_masuk'])} • Pulang ${_formatPklTime(presToday?['jam_pulang'])} WIB';
+      badgeBg = const Color(0xFFD1FAE5);
+      badgeText = const Color(0xFF047857);
+    } else if (sudahMasuk) {
+      statusLabel = 'SEDANG PKL';
+      detailJam =
+          'Masuk ${_formatPklTime(presToday?['jam_masuk'])} WIB • Belum Pulang';
+      badgeBg = const Color(0xFFE0F2FE);
+      badgeText = const Color(0xFF0369A1);
+    } else {
+      statusLabel = 'BELUM ABSEN';
+      detailJam = 'Belum tercatat presensi masuk PKL hari ini';
+      badgeBg = const Color(0xFFFFEDD5);
+      badgeText = const Color(0xFFC2410C);
+    }
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF4C3EC7), Color(0xFF6B5DE8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF4C3EC7).withValues(alpha: 0.28),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PantauanPklOrtuView(
+                  idSiswa: activeChildId,
+                  namaSiswa: namaSiswa,
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.business_center_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PANTAUAN KEHADIRAN PKL',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            namaPerusahaan,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: badgeText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(color: Colors.white24, height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        detailJam,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Text(
+                            'Riwayat PKL',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF4C3EC7),
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 11,
+                            color: Color(0xFF4C3EC7),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool isPklMode = _hasActivePkl && _pklTargetData != null;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15),
       child: Column(
         children: [
-          // 1. DUA KARTU METRIK: KEHADIRAN HARI INI & POIN KEDISIPLINAN
-          Row(
-            children: [
-              Expanded(
-                child: _buildAttendanceCard(),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildDisciplinePointsCard(),
-              ),
-            ],
-          ),
+          // 1. Jika anak sedang PKL aktif (1 semester): tampilkan Pantauan Kehadiran PKL
+          //    Jika tidak PKL: tampilkan Kehadiran Hari Ini (Sekolah) & Poin Kedisiplinan
+          if (isPklMode)
+            _buildParentPklCard()
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: _buildAttendanceCard(),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildDisciplinePointsCard(),
+                ),
+              ],
+            ),
 
           const SizedBox(height: 18),
 
-          // 2. KARTU LAYANAN UTAMA (PINTASAN CEPAT) DENGAN 6 MENU GRID
+          // 2. KARTU LAYANAN UTAMA (PINTASAN CEPAT)
           _buildMainServicesCard(),
 
-          const SizedBox(height: 22),
-
-          // 3. JADWAL MATA PELAJARAN HARI INI (REALTIME DARI LARAVEL)
-          _buildJadwalTodayCard(),
+          // 3. JADWAL MATA PELAJARAN HARI INI (Hanya tampil jika tidak sedang PKL aktif)
+          if (!isPklMode) ...[
+            const SizedBox(height: 22),
+            _buildJadwalTodayCard(),
+          ],
         ],
       ),
     );

@@ -24,6 +24,7 @@ class KejuruanView extends StatefulWidget {
 
 class _KejuruanViewState extends State<KejuruanView> {
   bool isLoading = true;
+  bool _isParentRole = false;
   String? idSiswa;
 
   // Header & Student data
@@ -137,6 +138,7 @@ class _KejuruanViewState extends State<KejuruanView> {
     setState(() => isLoading = true);
     SharedPreferences prefs = await SharedPreferences.getInstance();
     idSiswa = widget.idSiswa ?? prefs.getString('idSiswa');
+    _isParentRole = (prefs.getString('role') ?? 'siswa') == 'orang_tua';
 
     // 1. Coba baca data dari cache profil siswa yang ada
     if (idSiswa != null) {
@@ -585,13 +587,15 @@ class _KejuruanViewState extends State<KejuruanView> {
                             const SizedBox(height: 14),
                           ],
 
-                          // 5. 8 Menu Layanan Praktik / Kejuruan
+                          // 5. Menu Layanan Praktik / Kejuruan (8 untuk Siswa, 4 Monitoring Inti untuk Orang Tua)
                           _buildMenuGrid(),
                           const SizedBox(height: 18),
 
-                          // 6. Job Sheet & Tugas Praktikum (Gambar 1)
-                          _buildJobSheetSection(),
-                          const SizedBox(height: 14),
+                          // 6. Job Sheet & Tugas Praktikum (Khusus Siswa)
+                          if (!_isParentRole) ...[
+                            _buildJobSheetSection(),
+                            const SizedBox(height: 14),
+                          ],
 
                           // 7. Konsultasi Instruktur (Gambar 2)
                           _buildInstrukturKonsultasiCard(),
@@ -2640,98 +2644,130 @@ class _KejuruanViewState extends State<KejuruanView> {
   }
 
   Widget _buildMenuGrid() {
-    final menuItems = [
-      // 1. Jadwal Praktik
-      _KejuruanMenuItem(
-        title: "Jadwal\nPraktik",
-        icon: Icons.calendar_month_rounded,
-        bgColor: const Color(0xFFE0F2FE),
-        iconColor: const Color(0xFF0284C7),
-        onTap: () => _openSubMenu("Jadwal Praktik"),
-      ),
-      // 2. Modul Praktik
-      _KejuruanMenuItem(
-        title: "Modul\nPraktik",
-        icon: Icons.menu_book_rounded,
-        bgColor: const Color(0xFFFEF3C7),
-        iconColor: const Color(0xFFD97706),
-        onTap: () => _openSubMenu("Modul Praktik"),
-      ),
-      // 3. Nilai Praktik
-      _KejuruanMenuItem(
-        title: "Nilai\nPraktik",
-        icon: Icons.assignment_turned_in_rounded,
-        bgColor: const Color(0xFFDCFCE7),
-        iconColor: const Color(0xFF16A34A),
-        onTap: () => _openSubMenu("Nilai Praktik"),
-      ),
-      // 4. Uji Kompetensi
-      _KejuruanMenuItem(
-        title: "Uji\nKompetensi",
-        icon: Icons.school_rounded,
-        bgColor: const Color(0xFFEDE9FE),
-        iconColor: const Color(0xFF6366F1),
-        onTap: () => _openSubMenu("Uji Kompetensi"),
-      ),
-      // 5. Sertifikat & Portofolio
-      _KejuruanMenuItem(
-        title: "Sertifikat &\nPortofolio",
-        icon: Icons.layers_rounded,
-        bgColor: const Color(0xFFFFE4E6),
-        iconColor: const Color(0xFFE11D48),
-        onTap: () => _openSubMenu("Sertifikat & Portofolio"),
-      ),
-      // 6. Tes Teori & TKK
-      _KejuruanMenuItem(
-        title: "Tes Teori &\nTKK",
-        icon: Icons.quiz_rounded,
-        bgColor: const Color(0xFFF3E8FF),
-        iconColor: const Color(0xFF9333EA),
-        onTap: () => _openSubMenu("Tes Teori & TKK"),
-      ),
-      // 7. Peminjaman Alat
-      _KejuruanMenuItem(
-        title: "Peminjaman\nAlat",
-        icon: Icons.home_repair_service_rounded,
-        bgColor: const Color(0xFFFEF3C7),
-        iconColor: const Color(0xFFB45309),
-        onTap: () => _openSubMenu("Peminjaman Alat"),
-      ),
-      // 8. Presensi Bengkel
-      _KejuruanMenuItem(
-        title: "Presensi\nBengkel",
-        icon: Icons.qr_code_scanner_rounded,
-        bgColor: const Color(0xFFCCFBF1),
-        iconColor: const Color(0xFF0D9488),
-        onTap: () => _openSubMenu("Presensi Bengkel"),
-      ),
-    ];
+    final List<_KejuruanMenuItem> menuItems = _isParentRole
+        ? [
+            // Mode Pantauan Orang Tua: 4 Menu Monitoring Inti
+            _KejuruanMenuItem(
+              title: "Nilai\nPraktik",
+              icon: Icons.assignment_turned_in_rounded,
+              bgColor: const Color(0xFFDCFCE7),
+              iconColor: const Color(0xFF16A34A),
+              onTap: () => _openSubMenu("Nilai Praktik"),
+            ),
+            _KejuruanMenuItem(
+              title: "Presensi\nBengkel",
+              icon: Icons.qr_code_scanner_rounded,
+              bgColor: const Color(0xFFCCFBF1),
+              iconColor: const Color(0xFF0D9488),
+              onTap: () => _openSubMenu("Presensi Bengkel"),
+            ),
+            _KejuruanMenuItem(
+              title: "Uji\nKompetensi",
+              icon: Icons.school_rounded,
+              bgColor: const Color(0xFFEDE9FE),
+              iconColor: const Color(0xFF6366F1),
+              onTap: () => _openSubMenu("Uji Kompetensi"),
+            ),
+            _KejuruanMenuItem(
+              title: "Sertifikat &\nPortofolio",
+              icon: Icons.layers_rounded,
+              bgColor: const Color(0xFFFFE4E6),
+              iconColor: const Color(0xFFE11D48),
+              onTap: () => _openSubMenu("Sertifikat & Portofolio"),
+            ),
+          ]
+        : [
+            // 1. Jadwal Praktik
+            _KejuruanMenuItem(
+              title: "Jadwal\nPraktik",
+              icon: Icons.calendar_month_rounded,
+              bgColor: const Color(0xFFE0F2FE),
+              iconColor: const Color(0xFF0284C7),
+              onTap: () => _openSubMenu("Jadwal Praktik"),
+            ),
+            // 2. Modul Praktik
+            _KejuruanMenuItem(
+              title: "Modul\nPraktik",
+              icon: Icons.menu_book_rounded,
+              bgColor: const Color(0xFFFEF3C7),
+              iconColor: const Color(0xFFD97706),
+              onTap: () => _openSubMenu("Modul Praktik"),
+            ),
+            // 3. Nilai Praktik
+            _KejuruanMenuItem(
+              title: "Nilai\nPraktik",
+              icon: Icons.assignment_turned_in_rounded,
+              bgColor: const Color(0xFFDCFCE7),
+              iconColor: const Color(0xFF16A34A),
+              onTap: () => _openSubMenu("Nilai Praktik"),
+            ),
+            // 4. Uji Kompetensi
+            _KejuruanMenuItem(
+              title: "Uji\nKompetensi",
+              icon: Icons.school_rounded,
+              bgColor: const Color(0xFFEDE9FE),
+              iconColor: const Color(0xFF6366F1),
+              onTap: () => _openSubMenu("Uji Kompetensi"),
+            ),
+            // 5. Sertifikat & Portofolio
+            _KejuruanMenuItem(
+              title: "Sertifikat &\nPortofolio",
+              icon: Icons.layers_rounded,
+              bgColor: const Color(0xFFFFE4E6),
+              iconColor: const Color(0xFFE11D48),
+              onTap: () => _openSubMenu("Sertifikat & Portofolio"),
+            ),
+            // 6. Tes Teori & TKK
+            _KejuruanMenuItem(
+              title: "Tes Teori &\nTKK",
+              icon: Icons.quiz_rounded,
+              bgColor: const Color(0xFFF3E8FF),
+              iconColor: const Color(0xFF9333EA),
+              onTap: () => _openSubMenu("Tes Teori & TKK"),
+            ),
+            // 7. Peminjaman Alat
+            _KejuruanMenuItem(
+              title: "Peminjaman\nAlat",
+              icon: Icons.home_repair_service_rounded,
+              bgColor: const Color(0xFFFEF3C7),
+              iconColor: const Color(0xFFB45309),
+              onTap: () => _openSubMenu("Peminjaman Alat"),
+            ),
+            // 8. Presensi Bengkel
+            _KejuruanMenuItem(
+              title: "Presensi\nBengkel",
+              icon: Icons.qr_code_scanner_rounded,
+              bgColor: const Color(0xFFCCFBF1),
+              iconColor: const Color(0xFF0D9488),
+              onTap: () => _openSubMenu("Presensi Bengkel"),
+            ),
+          ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Header Section: Icon + MENU LAYANAN PRAKTIK + 8 Menu Kejuruan
         Row(
-          children: const [
-            Icon(
+          children: [
+            const Icon(
               Icons.widgets_rounded,
               size: 16,
               color: Color(0xFF4C3EC7),
             ),
-            SizedBox(width: 6),
+            const SizedBox(width: 6),
             Text(
-              "MENU LAYANAN PRAKTIK",
-              style: TextStyle(
+              _isParentRole ? "PANTAUAN KEJURUAN ANANDA" : "MENU LAYANAN PRAKTIK",
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
                 color: Color(0xFF1E293B),
                 letterSpacing: 0.3,
               ),
             ),
-            Spacer(),
+            const Spacer(),
             Text(
-              "8 Menu Kejuruan",
-              style: TextStyle(
+              _isParentRole ? "4 Menu Pantauan" : "8 Menu Kejuruan",
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: Color(0xFF64748B),
@@ -2744,7 +2780,7 @@ class _KejuruanViewState extends State<KejuruanView> {
         // Baris 1: 4 Menu Pertama
         Row(
           children: [
-            for (int i = 0; i < 4; i++) ...[
+            for (int i = 0; i < 4 && i < menuItems.length; i++) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(
                 child: _buildGridButton(menuItems[i]),
@@ -2752,19 +2788,21 @@ class _KejuruanViewState extends State<KejuruanView> {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        if (menuItems.length > 4) ...[
+          const SizedBox(height: 10),
 
-        // Baris 2: 4 Menu Kedua
-        Row(
-          children: [
-            for (int i = 4; i < 8; i++) ...[
-              if (i > 4) const SizedBox(width: 8),
-              Expanded(
-                child: _buildGridButton(menuItems[i]),
-              ),
+          // Baris 2: 4 Menu Kedua (Khusus Siswa)
+          Row(
+            children: [
+              for (int i = 4; i < 8 && i < menuItems.length; i++) ...[
+                if (i > 4) const SizedBox(width: 8),
+                Expanded(
+                  child: _buildGridButton(menuItems[i]),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+        ],
       ],
     );
   }
